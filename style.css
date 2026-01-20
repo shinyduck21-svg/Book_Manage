@@ -180,18 +180,58 @@ body::before {
     transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
-.form-card:hover,
 .book-list-card:hover {
     transform: translateY(-4px);
     box-shadow: var(--shadow-lg);
 }
 
-.form-title,
+.list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
 .list-title {
     font-size: 1.5rem;
     font-weight: 600;
-    margin-bottom: 1.5rem;
+    margin-bottom: 0; /* 기존 마진 제거 */
     color: var(--text-primary);
+}
+
+.data-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.data-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    transition: all 0.3s ease;
+    font-family: inherit;
+    color: white;
+}
+
+.data-btn.export {
+    background: linear-gradient(135deg, #FF9966 0%, #FF5E62 100%);
+}
+
+.data-btn.import {
+    background: linear-gradient(135deg, #56CCF2 0%, #2F80ED 100%);
+}
+
+.data-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
 
 /* 검색 스타일 */

@@ -105,7 +105,18 @@
             </div>
 
             <div class="book-list-card">
-                <h2 class="list-title">등록된 도서 목록</h2>
+                <div class="list-header">
+                    <h2 class="list-title">등록된 도서 목록</h2>
+                    <div class="data-controls">
+                        <button id="exportBtn" class="data-btn export" title="데이터 백업 저장">
+                            <span class="btn-icon">📤</span> 백업
+                        </button>
+                        <button id="importBtn" class="data-btn import" title="데이터 파일 불러오기">
+                            <span class="btn-icon">📥</span> 복구
+                        </button>
+                        <input type="file" id="importInput" accept=".json" style="display: none;">
+                    </div>
+                </div>
 
                 <!-- 카테고리 필터 -->
                 <div class="category-filter">

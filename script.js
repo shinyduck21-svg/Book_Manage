@@ -531,3 +531,85 @@ window.addEventListener('keydown', (e) => {
         closeEditModal();
     }
 });
+
+// ==========================================
+// 데이터 백업 및 복구 기능
+// ==========================================
+
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+const importInput = document.getElementById('importInput');
+
+// 1. 데이터 백업 (내보내기)
+if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+        if (books.length === 0) {
+            alert('백업할 데이터가 없습니다.');
+            return;
+        }
+
+        // 데이터 준비
+        const dataStr = JSON.stringify(books, null, 2);
+        const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
+
+        // 파일명 생성 (날짜 포함)
+        const date = new Date();
+        const dateStr = date.getFullYear() +
+            String(date.getMonth() + 1).padStart(2, '0') +
+            String(date.getDate()).padStart(2, '0');
+        const fileName = `book_manage_backup_${dateStr}.json`;
+
+        // 다운로드 링크 생성 및 클릭
+        const linkElement = document.createElement('a');
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', fileName);
+        linkElement.click();
+    });
+}
+
+// 2. 데이터 복구 (가져오기) - 버튼 클릭 시 파일 입력창 열기
+if (importBtn && importInput) {
+    importBtn.addEventListener('click', () => {
+        importInput.click();
+    });
+
+    // 파일 선택 시 처리
+    importInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+
+        reader.onload = (event) => {
+            try {
+                const importedBooks = JSON.parse(event.target.result);
+
+                // 데이터 유효성 검사 (간단하게 배열인지, 필수 필드가 있는지 확인)
+                if (!Array.isArray(importedBooks)) {
+                    throw new Error('잘못된 데이터 형식입니다.');
+                }
+
+                if (importedBooks.length > 0 && !importedBooks[0].hasOwnProperty('title')) {
+                    throw new Error('도서 데이터가 올바르지 않습니다.');
+                }
+
+                // 확인 대화상자
+                if (confirm(`총 ${importedBooks.length}권의 도서 데이터를 불러오시겠습니까?\n주의: 현재 저장된 데이터는 모두 삭제되고 백업 파일 내용으로 대체됩니다.`)) {
+                    books = importedBooks;
+                    saveBooksToStorage();
+                    renderBookList();
+                    updateStatistics();
+                    alert('데이터 복구가 완료되었습니다!');
+                }
+            } catch (error) {
+                console.error('Import Error:', error);
+                alert('파일을 읽는 중 오류가 발생했습니다.\n올바른 백업 파일인지 확인해주세요.');
+            }
+            // 입력 초기화 (같은 파일을 다시 선택할 수 있도록)
+            importInput.value = '';
+        };
+
+        reader.readAsText(file);
+    });
+}
+
