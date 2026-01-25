@@ -1,13 +1,59 @@
 // 도서 데이터를 저장할 배열
 let books = [];
+let readingLogs = []; // 독서 활동 로그
 let searchQuery = '';
 let selectedCategory = '전체';
+let readingGoal = 10; // 기본 독서 목표
+let currentChartPeriod = 'daily'; // 현재 차트 기간 (daily, weekly, monthly)
+
+// 최초 방문자를 위한 샘플 데이터
+const sampleBooks = [
+    {
+        id: 1,
+        title: "데미안",
+        author: "헤르만 헤세",
+        pages: 240,
+        category: "소설",
+        coverImage: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?q=80&w=1000&auto=format&fit=crop",
+        rating: 5,
+        currentPage: 240,
+        addedDate: new Date().toLocaleDateString('ko-KR'),
+        notes: [
+            { id: 101, quote: "새는 알에서 나오려고 투쟁한다. 알은 세계이다.", page: 123, createdDate: new Date().toLocaleDateString('ko-KR') }
+        ]
+    },
+    {
+        id: 2,
+        title: "클린 코드",
+        author: "로버트 C. 마틴",
+        pages: 584,
+        category: "기술/IT",
+        coverImage: "https://images.unsplash.com/photo-1516259762381-22954d7d3ad2?q=80&w=1000&auto=format&fit=crop",
+        rating: 4,
+        currentPage: 150,
+        addedDate: new Date().toLocaleDateString('ko-KR'),
+        notes: []
+    },
+    {
+        id: 3,
+        title: "아주 작은 습관의 힘",
+        author: "제임스 클리어",
+        pages: 334,
+        category: "자기계발",
+        coverImage: "https://images.unsplash.com/photo-1589998059171-988d887df646?q=80&w=1000&auto=format&fit=crop",
+        rating: 0,
+        currentPage: 0,
+        addedDate: new Date().toLocaleDateString('ko-KR'),
+        notes: []
+    }
+];
 
 // 페이지 로드 시 로컬 스토리지에서 데이터 불러오기
 document.addEventListener('DOMContentLoaded', () => {
     loadBooksFromStorage();
     renderBookList();
     updateStatistics();
+    renderChart(); // 차트 그리기
 
     // 검색 이벤트 리스너
     const searchInput = document.getElementById('searchInput');
@@ -37,26 +83,85 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editBookForm) {
         editBookForm.addEventListener('submit', updateBookInfo);
     }
+    
+    // 도서 추가 폼 제출 이벤트 리스너 (모달)
+    const addBookForm = document.getElementById('addBookForm');
+    if (addBookForm) {
+        addBookForm.addEventListener('submit', handleAddBookSubmit);
+    }
+
+    // 별점 선택 이벤트 초기화
+    setupStarRating('starRatingNew', 'newBookRating'); // 새 도서 추가 모달용
+    setupStarRating('starRatingAdd', 'bookRating'); // (구버전 호환용, 필요시 삭제 가능)
+    setupStarRating('starRatingEdit', 'editBookRating');
 });
 
-// 폼 제출 이벤트 리스너
-const bookForm = document.getElementById('bookForm');
-bookForm.addEventListener('submit', (e) => {
+// 별점 기능 설정 함수
+function setupStarRating(containerId, inputId) {
+    const container = document.getElementById(containerId);
+    const input = document.getElementById(inputId);
+    if (!container || !input) return;
+
+    const stars = container.querySelectorAll('.star');
+
+    stars.forEach(star => {
+        star.addEventListener('click', () => {
+            const value = parseInt(star.dataset.value);
+            input.value = value;
+            updateStarVisuals(container, value);
+        });
+    });
+}
+
+// 별점 시각적 업데이트
+function updateStarVisuals(container, value) {
+    const stars = container.querySelectorAll('.star');
+    stars.forEach(s => {
+        if (parseInt(s.dataset.value) <= value) {
+            s.classList.add('selected');
+        } else {
+            s.classList.remove('selected');
+        }
+    });
+}
+
+// 도서 추가 모달 열기
+function openAddBookModal() {
+    const modal = document.getElementById('addBookModal');
+    if (modal) {
+        modal.classList.add('active');
+        // 폼 초기화
+        document.getElementById('addBookForm').reset();
+        document.getElementById('newBookRating').value = '0';
+        updateStarVisuals(document.getElementById('starRatingNew'), 0);
+    }
+}
+
+// 도서 추가 모달 닫기
+function closeAddBookModal() {
+    const modal = document.getElementById('addBookModal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+}
+
+// 도서 추가 폼 제출 처리
+function handleAddBookSubmit(e) {
     e.preventDefault();
-    addBook();
-});
-
-// 도서 추가 함수
-function addBook() {
-    const titleInput = document.getElementById('bookTitle');
-    const pagesInput = document.getElementById('bookPages');
-    const categoryInput = document.getElementById('bookCategory');
-    const coverInput = document.getElementById('bookCover');
+    
+    const titleInput = document.getElementById('newBookTitle');
+    const authorInput = document.getElementById('newBookAuthor');
+    const pagesInput = document.getElementById('newBookPages');
+    const categoryInput = document.getElementById('newBookCategory');
+    const coverInput = document.getElementById('newBookCover');
+    const ratingInput = document.getElementById('newBookRating');
 
     const title = titleInput.value.trim();
+    const author = authorInput.value.trim();
     const pages = parseInt(pagesInput.value);
     const category = categoryInput.value;
     const coverImage = coverInput.value.trim();
+    const rating = parseInt(ratingInput.value) || 0;
 
     if (!title || !pages || pages < 1) {
         alert('도서명과 페이지 수를 올바르게 입력해주세요.');
@@ -67,12 +172,14 @@ function addBook() {
     const newBook = {
         id: Date.now(),
         title: title,
+        author: author,
         pages: pages,
         category: category,
         coverImage: coverImage || '',
+        rating: rating,
         currentPage: 0,
         addedDate: new Date().toLocaleDateString('ko-KR'),
-        notes: [] // 독서 메모 배열
+        notes: []
     };
 
     // 배열에 추가
@@ -85,16 +192,13 @@ function addBook() {
     renderBookList();
     updateStatistics();
 
-    // 폼 초기화
-    titleInput.value = '';
-    pagesInput.value = '';
-    categoryInput.value = '기타';
-    coverInput.value = '';
-    titleInput.focus();
-
-    // 성공 피드백
-    showSuccessMessage();
+    // 모달 닫기
+    closeAddBookModal();
 }
+
+/* 
+// 구 버전 팝업 관련 코드 및 도서 추가 함수 삭제/주석 처리됨
+*/
 
 // 도서 삭제 함수
 function deleteBook(id) {
@@ -136,12 +240,48 @@ function updateStatistics() {
     const readingBooksEl = document.getElementById('readingBooks');
     const totalProgressEl = document.getElementById('totalProgress');
     const totalReadPagesEl = document.getElementById('totalReadPages'); // 새로운 요소 참조
+    
+    // 독서 목표 업데이트
+    const goalProgressEl = document.getElementById('goalProgress');
+    const goalPercentEl = document.getElementById('goalPercent');
+    const goalBarFill = document.getElementById('goalBarFill');
 
     if (totalBooksEl) totalBooksEl.textContent = totalBooks;
     if (completedBooksEl) completedBooksEl.textContent = completedBooks;
     if (readingBooksEl) readingBooksEl.textContent = readingBooks;
     if (totalProgressEl) totalProgressEl.textContent = `${totalProgress}%`;
     if (totalReadPagesEl) totalReadPagesEl.textContent = totalReadPages.toLocaleString(); // 총 읽은 페이지 업데이트
+
+    if (goalProgressEl && goalBarFill) {
+        goalProgressEl.textContent = `${completedBooks} / ${readingGoal}`;
+        
+        let percent = 0;
+        if (readingGoal > 0) {
+            percent = Math.min((completedBooks / readingGoal) * 100, 100).toFixed(0);
+        }
+        
+        goalPercentEl.textContent = `${percent}%`;
+        goalBarFill.style.width = `${percent}%`;
+    }
+}
+
+// 독서 목표 설정 함수
+function editGoal() {
+    const input = prompt(`올해의 독서 목표 권수를 입력하세요.\n(현재 목표: ${readingGoal}권)`, readingGoal);
+    
+    if (input === null) return; // 취소
+
+    const newGoal = parseInt(input);
+    
+    if (isNaN(newGoal) || newGoal < 1) {
+        alert('1 이상의 올바른 숫자를 입력해주세요.');
+        return;
+    }
+
+    readingGoal = newGoal;
+    saveBooksToStorage(); // 목표 저장
+    updateStatistics(); // 화면 갱신
+    alert(`독서 목표가 ${readingGoal}권으로 설정되었습니다! 화이팅! 💪`);
 }
 
 
@@ -162,7 +302,8 @@ function renderBookList() {
     // 검색 필터링
     if (searchQuery) {
         filteredBooks = filteredBooks.filter(book =>
-            book.title.toLowerCase().includes(searchQuery)
+            book.title.toLowerCase().includes(searchQuery) || 
+            (book.author && book.author.toLowerCase().includes(searchQuery)) // 작가 검색 추가
         );
     }
 
@@ -197,6 +338,8 @@ function renderBookList() {
 
         const notesCount = (book.notes && book.notes.length) || 0;
         const category = book.category || '기타';
+        const rating = book.rating || 0; // 평점 가져오기
+        const author = book.author ? escapeHtml(book.author) : ''; // 작가 정보
 
         // 표지 이미지 처리
         const coverImage = book.coverImage;
@@ -224,6 +367,8 @@ function renderBookList() {
                         <span class="category-badge">${category}</span>
                         ${notesCount > 0 ? `<span class="notes-badge">${notesCount}</span>` : ''}
                     </div>
+                    ${author ? `<div class="book-author">${author}</div>` : ''}
+                    <div class="book-rating">${getStarRatingHtml(rating)}</div>
                     <div class="book-progress">
                         <span class="progress-text">${currentPage.toLocaleString()} / ${book.pages.toLocaleString()}페이지</span>
                         <span class="progress-percent">${progressPercent}%</span>
@@ -242,16 +387,44 @@ function renderBookList() {
     }).join('');
 }
 
+// 별점 HTML 생성 헬퍼 함수
+function getStarRatingHtml(rating) {
+    if (!rating || rating === 0) return '';
+    let stars = '';
+    for (let i = 1; i <= 5; i++) {
+        stars += i <= rating ? '★' : '☆';
+    }
+    return stars;
+}
+
 // 로컬 스토리지에 저장
 function saveBooksToStorage() {
     localStorage.setItem('books', JSON.stringify(books));
+    localStorage.setItem('readingGoal', readingGoal.toString());
+    localStorage.setItem('readingLogs', JSON.stringify(readingLogs));
 }
 
 // 로컬 스토리지에서 불러오기
 function loadBooksFromStorage() {
     const stored = localStorage.getItem('books');
+    const isFirstVisit = localStorage.getItem('isFirstVisit') === null;
+
     if (stored) {
         books = JSON.parse(stored);
+    } else if (isFirstVisit) {
+        // 최초 방문이고 데이터가 없는 경우 샘플 데이터 로드
+        books = sampleBooks;
+        localStorage.setItem('isFirstVisit', 'false');
+        saveBooksToStorage();
+    }
+
+    const storedGoal = localStorage.getItem('readingGoal');
+    if (storedGoal) {
+        readingGoal = parseInt(storedGoal);
+    }
+    const storedLogs = localStorage.getItem('readingLogs');
+    if (storedLogs) {
+        readingLogs = JSON.parse(storedLogs);
     }
 }
 
@@ -308,10 +481,30 @@ function updateBookProgress(id, currentPage) {
     const book = books.find(b => b.id === id);
     if (!book) return;
 
+    // 로그 기록 (페이지가 늘어난 경우에만)
+    if (currentPage > book.currentPage) {
+        const delta = currentPage - book.currentPage;
+        const today = new Date().toISOString().split('T')[0];
+        
+        // 같은 날짜, 같은 책의 로그가 있으면 합치기
+        const existingLog = readingLogs.find(log => log.date === today && log.bookId === id);
+        
+        if (existingLog) {
+            existingLog.pages += delta;
+        } else {
+            readingLogs.push({
+                date: today,
+                pages: delta,
+                bookId: id
+            });
+        }
+    }
+
     book.currentPage = currentPage;
     saveBooksToStorage();
     renderBookList();
     updateStatistics();
+    renderChart(); // 차트 업데이트
 
     // 완독 축하 메시지
     if (currentPage >= book.pages) {
@@ -459,9 +652,15 @@ function openEditModal(bookId) {
 
     // 폼 필드 채우기
     document.getElementById('editBookTitle').value = book.title;
+    document.getElementById('editBookAuthor').value = book.author || ''; // 작가 불러오기
     document.getElementById('editBookPages').value = book.pages;
     document.getElementById('editBookCategory').value = book.category || '기타';
     document.getElementById('editBookCover').value = book.coverImage || '';
+
+    // 별점 채우기
+    const rating = book.rating || 0;
+    document.getElementById('editBookRating').value = rating;
+    updateStarVisuals(document.getElementById('starRatingEdit'), rating);
 
     // 모달 표시
     const modal = document.getElementById('editModal');
@@ -485,9 +684,11 @@ function updateBookInfo(e) {
     if (!book) return;
 
     const newTitle = document.getElementById('editBookTitle').value.trim();
+    const newAuthor = document.getElementById('editBookAuthor').value.trim(); // 작가 값
     const newPages = parseInt(document.getElementById('editBookPages').value);
     const newCategory = document.getElementById('editBookCategory').value;
     const newCover = document.getElementById('editBookCover').value.trim();
+    const newRating = parseInt(document.getElementById('editBookRating').value) || 0;
 
     if (!newTitle || newPages < 1) {
         alert('도서명과 페이지 수를 올바르게 입력해주세요.');
@@ -496,9 +697,11 @@ function updateBookInfo(e) {
 
     // 업데이트
     book.title = newTitle;
+    book.author = newAuthor; // 작가 업데이트
     book.pages = newPages;
     book.category = newCategory;
     book.coverImage = newCover;
+    book.rating = newRating; // 별점 업데이트
 
     // 현재 페이지가 총 페이지를 초과하면 조정
     if (book.currentPage > book.pages) {
@@ -510,6 +713,114 @@ function updateBookInfo(e) {
     updateStatistics();
     closeEditModal();
 }
+
+// ==========================================
+// 독서 활동 차트 기능
+// ==========================================
+
+function changeChartPeriod(period) {
+    currentChartPeriod = period;
+    
+    // 탭 스타일 업데이트
+    document.querySelectorAll('.chart-tab').forEach(tab => {
+        tab.classList.remove('active');
+        if (tab.innerText === (period === 'daily' ? '일간' : period === 'weekly' ? '주간' : '월간')) {
+            tab.classList.add('active');
+        }
+    });
+
+    renderChart();
+}
+
+function renderChart() {
+    const container = document.getElementById('readingChart');
+    if (!container) return;
+
+    let data = [];
+    const today = new Date();
+
+    if (currentChartPeriod === 'daily') {
+        // 최근 7일
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0];
+            
+            // 해당 날짜의 총 페이지 수 계산
+            const totalPages = readingLogs
+                .filter(log => log.date === dateStr)
+                .reduce((sum, log) => sum + log.pages, 0);
+
+            data.push({ label: formatDateLabel(d, 'daily'), value: totalPages });
+        }
+    } else if (currentChartPeriod === 'weekly') {
+        // 최근 4주
+        for (let i = 3; i >= 0; i--) {
+            // 주의 시작일 계산 (일요일 기준)
+            const d = new Date(today);
+            d.setDate(today.getDate() - (i * 7));
+            const day = d.getDay();
+            const diff = d.getDate() - day; // 주의 일요일
+            const sunday = new Date(d.setDate(diff));
+            const saturday = new Date(d.setDate(diff + 6)); // 주의 토요일
+            
+            const startStr = sunday.toISOString().split('T')[0];
+            const endStr = saturday.toISOString().split('T')[0];
+
+            // 해당 주간의 총 페이지 수 계산
+            const totalPages = readingLogs
+                .filter(log => log.date >= startStr && log.date <= endStr)
+                .reduce((sum, log) => sum + log.pages, 0);
+
+            data.push({ label: formatDateLabel(sunday, 'weekly'), value: totalPages });
+        }
+    } else if (currentChartPeriod === 'monthly') {
+        // 최근 6개월
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+            const yearMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            
+            // 해당 월의 총 페이지 수 계산
+            const totalPages = readingLogs
+                .filter(log => log.date.startsWith(yearMonth))
+                .reduce((sum, log) => sum + log.pages, 0);
+
+            data.push({ label: formatDateLabel(d, 'monthly'), value: totalPages });
+        }
+    }
+
+    // 그래프 그리기
+    const maxValue = Math.max(...data.map(d => d.value), 10); // 최소값 10으로 설정하여 0일 때도 그래프 틀 유지
+    
+    if (data.every(d => d.value === 0)) {
+         container.innerHTML = '<div class="chart-placeholder">아직 기록된 독서 데이터가 없습니다. <br>오늘 독서를 시작하고 업데이트해보세요!</div>';
+         return;
+    }
+
+    container.innerHTML = data.map(item => {
+        const heightPercent = (item.value / maxValue) * 80; // 최대 높이의 80%까지만 사용
+        return `
+            <div class="bar-column">
+                <div class="bar-value">${item.value > 0 ? item.value : ''}</div>
+                <div class="bar-stick" style="height: ${Math.max(heightPercent, 2)}%"></div>
+                <div class="bar-label">${item.label}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+function formatDateLabel(date, type) {
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    if (type === 'daily') {
+        return `${date.getMonth() + 1}/${date.getDate()}(${days[date.getDay()]})`;
+    } else if (type === 'weekly') {
+        return `${date.getMonth() + 1}월 ${Math.ceil(date.getDate() / 7)}주`;
+    } else if (type === 'monthly') {
+        return `${date.getMonth() + 1}월`;
+    }
+    return '';
+}
+
 
 // 모달 외부 클릭 시 닫기
 window.addEventListener('click', (e) => {
@@ -543,13 +854,21 @@ const importInput = document.getElementById('importInput');
 // 1. 데이터 백업 (내보내기)
 if (exportBtn) {
     exportBtn.addEventListener('click', () => {
-        if (books.length === 0) {
+        if (books.length === 0 && readingLogs.length === 0) {
             alert('백업할 데이터가 없습니다.');
             return;
         }
 
-        // 데이터 준비
-        const dataStr = JSON.stringify(books, null, 2);
+        // 전체 데이터 구조화
+        const backupData = {
+            books: books,
+            readingGoal: readingGoal,
+            readingLogs: readingLogs,
+            version: '1.1',
+            exportDate: new Date().toISOString()
+        };
+
+        const dataStr = JSON.stringify(backupData, null, 2);
         const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
 
         // 파일명 생성 (날짜 포함)
@@ -557,7 +876,7 @@ if (exportBtn) {
         const dateStr = date.getFullYear() +
             String(date.getMonth() + 1).padStart(2, '0') +
             String(date.getDate()).padStart(2, '0');
-        const fileName = `book_manage_backup_${dateStr}.json`;
+        const fileName = `book_manage_full_backup_${dateStr}.json`;
 
         // 다운로드 링크 생성 및 클릭
         const linkElement = document.createElement('a');
@@ -582,30 +901,49 @@ if (importBtn && importInput) {
 
         reader.onload = (event) => {
             try {
-                const importedBooks = JSON.parse(event.target.result);
+                const importedData = JSON.parse(event.target.result);
+                let newBooks = [];
+                let newGoal = readingGoal;
+                let newLogs = [];
 
-                // 데이터 유효성 검사 (간단하게 배열인지, 필수 필드가 있는지 확인)
-                if (!Array.isArray(importedBooks)) {
-                    throw new Error('잘못된 데이터 형식입니다.');
+                // 1. 데이터 형식 판별
+                if (Array.isArray(importedData)) {
+                    // 구버전 백업 (배열 형태)
+                    newBooks = importedData;
+                } else if (importedData.books && Array.isArray(importedData.books)) {
+                    // 신버전 백업 (객체 형태)
+                    newBooks = importedData.books;
+                    if (importedData.readingGoal) newGoal = importedData.readingGoal;
+                    if (importedData.readingLogs) newLogs = importedData.readingLogs;
+                } else {
+                    throw new Error('지원하지 않는 파일 형식입니다.');
                 }
 
-                if (importedBooks.length > 0 && !importedBooks[0].hasOwnProperty('title')) {
+                // 2. 데이터 유효성 검사
+                if (newBooks.length > 0 && !newBooks[0].hasOwnProperty('title')) {
                     throw new Error('도서 데이터가 올바르지 않습니다.');
                 }
 
-                // 확인 대화상자
-                if (confirm(`총 ${importedBooks.length}권의 도서 데이터를 불러오시겠습니까?\n주의: 현재 저장된 데이터는 모두 삭제되고 백업 파일 내용으로 대체됩니다.`)) {
-                    books = importedBooks;
+                // 3. 확인 대화상자
+                const message = `도서 ${newBooks.length}권과 ${newLogs.length}개의 활동 로그를 불러오시겠습니까?\n주의: 현재 데이터는 모두 삭제되고 백업 파일 내용으로 교체됩니다.`;
+                
+                if (confirm(message)) {
+                    books = newBooks;
+                    readingGoal = newGoal;
+                    readingLogs = newLogs;
+                    
                     saveBooksToStorage();
                     renderBookList();
                     updateStatistics();
-                    alert('데이터 복구가 완료되었습니다!');
+                    renderChart();
+                    
+                    alert('데이터가 완벽하게 복구되었습니다!');
                 }
             } catch (error) {
                 console.error('Import Error:', error);
                 alert('파일을 읽는 중 오류가 발생했습니다.\n올바른 백업 파일인지 확인해주세요.');
             }
-            // 입력 초기화 (같은 파일을 다시 선택할 수 있도록)
+            // 입력 초기화
             importInput.value = '';
         };
 

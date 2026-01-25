@@ -61,53 +61,48 @@
                     <div class="stat-label">총 읽은 페이지</div>
                 </div>
             </div>
+
+            <div class="stat-card goal-card">
+                <div class="stat-icon">🎯</div>
+                <div class="stat-content">
+                    <div class="goal-header">
+                        <div class="stat-value" id="goalProgress">0 / 10</div>
+                        <button class="goal-edit-btn" onclick="editGoal()" title="목표 설정">⚙️</button>
+                    </div>
+                    <div class="stat-label">독서 목표 달성 (<span id="goalPercent">0%</span>)</div>
+                    <div class="goal-bar-container">
+                        <div class="goal-bar-fill" id="goalBarFill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 독서 활동 차트 -->
+        <section class="chart-section">
+            <div class="chart-header">
+                <h3 class="chart-title">📊 독서 활동 로그</h3>
+                <div class="chart-tabs">
+                    <button class="chart-tab active" onclick="changeChartPeriod('daily')">일간</button>
+                    <button class="chart-tab" onclick="changeChartPeriod('weekly')">주간</button>
+                    <button class="chart-tab" onclick="changeChartPeriod('monthly')">월간</button>
+                </div>
+            </div>
+            <div class="chart-container" id="readingChart">
+                <!-- 막대 그래프가 여기에 생성됩니다 -->
+                <div class="chart-placeholder">데이터가 쌓이면 그래프가 표시됩니다.</div>
+            </div>
         </section>
 
         <main class="main-content">
-            <div class="form-card">
-                <h2 class="form-title">새 도서 추가</h2>
-                <form id="bookForm" class="book-form">
-                    <div class="form-group">
-                        <label for="bookTitle" class="form-label">도서명</label>
-                        <input type="text" id="bookTitle" name="bookTitle" class="form-input" placeholder="도서명을 입력하세요"
-                            required>
-                    </div>
 
-                    <div class="form-group">
-                        <label for="bookPages" class="form-label">총 페이지</label>
-                        <input type="number" id="bookPages" name="bookPages" class="form-input"
-                            placeholder="총 페이지를 입력하세요" min="1" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="bookCategory" class="form-label">카테고리</label>
-                        <select id="bookCategory" name="bookCategory" class="form-input">
-                            <option value="기타">기타</option>
-                            <option value="소설">소설</option>
-                            <option value="비소설">비소설</option>
-                            <option value="자기계발">자기계발</option>
-                            <option value="기술/IT">기술/IT</option>
-                            <option value="에세이">에세이</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="bookCover" class="form-label">표지 이미지 URL (선택사항)</label>
-                        <input type="url" id="bookCover" name="bookCover" class="form-input"
-                            placeholder="https://example.com/cover.jpg">
-                    </div>
-
-                    <button type="submit" class="submit-btn" id="addBookBtn">
-                        <span class="btn-icon">+</span>
-                        <span class="btn-text">도서 추가</span>
-                    </button>
-                </form>
-            </div>
 
             <div class="book-list-card">
                 <div class="list-header">
                     <h2 class="list-title">등록된 도서 목록</h2>
                     <div class="data-controls">
+                        <button id="openAddBookModalBtn" class="data-btn add-new" title="새 도서 추가" onclick="openAddBookModal()">
+                            <span class="btn-icon">+</span> 도서 추가
+                        </button>
                         <button id="exportBtn" class="data-btn export" title="데이터 백업 저장">
                             <span class="btn-icon">📤</span> 백업
                         </button>
@@ -132,7 +127,7 @@
                 <!-- 검색 필드 -->
 
                 <div class="search-container">
-                    <input type="text" id="searchInput" class="search-input" placeholder="🔍 도서명으로 검색...">
+                    <input type="text" id="searchInput" class="search-input" placeholder="🔍 도서명/작가로 검색...">
                     <span class="search-count" id="searchCount"></span>
                 </div>
 
@@ -182,6 +177,68 @@
         </div>
     </div>
 
+    <!-- 도서 추가 모달 -->
+    <div id="addBookModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">새 도서 추가</h2>
+                <button class="modal-close" onclick="closeAddBookModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="addBookForm" class="book-form">
+                    <div class="form-group">
+                        <label for="newBookTitle" class="form-label">도서명</label>
+                        <input type="text" id="newBookTitle" class="form-input" placeholder="도서명을 입력하세요" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="newBookAuthor" class="form-label">작가</label>
+                        <input type="text" id="newBookAuthor" class="form-input" placeholder="작가 이름을 입력하세요">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="newBookPages" class="form-label">총 페이지</label>
+                        <input type="number" id="newBookPages" class="form-input" placeholder="총 페이지를 입력하세요" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="newBookCategory" class="form-label">카테고리</label>
+                        <select id="newBookCategory" class="form-input">
+                            <option value="기타">기타</option>
+                            <option value="소설">소설</option>
+                            <option value="비소설">비소설</option>
+                            <option value="자기계발">자기계발</option>
+                            <option value="기술/IT">기술/IT</option>
+                            <option value="에세이">에세이</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">평점</label>
+                        <div class="star-rating" id="starRatingNew">
+                            <span class="star" data-value="1">★</span>
+                            <span class="star" data-value="2">★</span>
+                            <span class="star" data-value="3">★</span>
+                            <span class="star" data-value="4">★</span>
+                            <span class="star" data-value="5">★</span>
+                        </div>
+                        <input type="hidden" id="newBookRating" value="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="newBookCover" class="form-label">표지 이미지 URL (선택사항)</label>
+                        <input type="url" id="newBookCover" class="form-input" placeholder="https://example.com/cover.jpg">
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        <span class="btn-icon">+</span>
+                        <span class="btn-text">도서 추가</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- 책 편집 모달 -->
     <div id="editModal" class="modal">
         <div class="modal-content">
@@ -195,6 +252,11 @@
                     <div class="form-group">
                         <label for="editBookTitle" class="form-label">도서명</label>
                         <input type="text" id="editBookTitle" class="form-input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editBookAuthor" class="form-label">작가</label>
+                        <input type="text" id="editBookAuthor" class="form-input" placeholder="작가 이름">
                     </div>
 
                     <div class="form-group">
@@ -212,6 +274,18 @@
                             <option value="기술/IT">기술/IT</option>
                             <option value="에세이">에세이</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">평점</label>
+                        <div class="star-rating" id="starRatingEdit">
+                            <span class="star" data-value="1">★</span>
+                            <span class="star" data-value="2">★</span>
+                            <span class="star" data-value="3">★</span>
+                            <span class="star" data-value="4">★</span>
+                            <span class="star" data-value="5">★</span>
+                        </div>
+                        <input type="hidden" id="editBookRating" value="0">
                     </div>
 
                     <div class="form-group">
